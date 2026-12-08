@@ -123,6 +123,8 @@ try {
     $mingwBin = Join-Path $gitParent 'mingw64\bin'
     $usrBin = Join-Path $gitParent 'usr\bin'
     $env:PATH = "$gitDir;$mingwBin;$usrBin;$env:PATH"
+    $env:GCM_INTERACTIVE = 'never'
+    $env:GIT_TERMINAL_PROMPT = '0'
 
     $branchRes = Invoke-Git -GitExe $gitExe -Args @('rev-parse', '--abbrev-ref', 'HEAD')
     $branch = $branchRes.Text
