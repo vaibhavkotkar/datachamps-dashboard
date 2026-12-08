@@ -1104,7 +1104,7 @@ export default function App() {
               <span className="detail-value">{selectedPerson.notes || '—'}</span>
             </div>
 
-            <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid rgba(148, 163, 184, 0.16)' }}>
+            <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
               <button
                 type="button"
                 className="btn btn-outline"
