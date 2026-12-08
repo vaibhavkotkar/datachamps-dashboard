@@ -18,7 +18,6 @@ import {
   Mail,
   Search,
   RefreshCw,
-  Download,
   Building2,
   MapPin,
   X,
@@ -29,7 +28,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { exportRowsToCsv, parseExcelBuffer } from './utils/parseExcel';
+import { parseExcelBuffer } from './utils/parseExcel';
 
 const EXPERIENCE_TIERS = [
   { id: 'all', label: 'All Tiers', match: (yrs) => yrs !== null },
@@ -445,16 +444,6 @@ export default function App() {
             >
               <RefreshCw size={15} />
               Refresh from Excel
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => exportRowsToCsv(filteredAndSortedContacts)}
-              disabled={filteredAndSortedContacts.length === 0}
-            >
-              <Download size={15} />
-              Export CSV
             </button>
           </div>
         </div>
