@@ -18,7 +18,6 @@ import {
   Mail,
   Search,
   RefreshCw,
-  Building2,
   MapPin,
   X,
   Copy,
@@ -405,7 +404,11 @@ export default function App() {
         <div className="topbar-inner">
           <div className="brand">
             <div className="brand-icon">
-              <Building2 size={22} />
+              <img
+                src={`${import.meta.env.BASE_URL}datachamps-logo.png`}
+                alt="Datachamps Logo"
+                className="brand-logo-img"
+              />
             </div>
             <div>
               <h1>Datachamps Executive &amp; Team Dashboard</h1>
