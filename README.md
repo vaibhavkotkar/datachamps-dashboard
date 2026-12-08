@@ -11,7 +11,6 @@ React + Vite dashboard powered by `Contact Details.xlsx`.
    npm.cmd run dev
    ```
 2. Open the local URL shown in the terminal (typically `http://localhost:5173`).
-3. Use **Upload Updated Excel** in the top-right to load a newer `.xlsx` file anytime.
 
 ## Automatic GitHub Sync
 

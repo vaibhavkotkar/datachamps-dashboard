@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -16,7 +16,6 @@ import {
   Users,
   Award,
   Mail,
-  Upload,
   Search,
   RefreshCw,
   Download,
@@ -96,8 +95,6 @@ export default function App() {
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const fileInputRef = useRef(null);
-
   const loadWorkspaceExcel = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -134,38 +131,6 @@ export default function App() {
   useEffect(() => {
     loadWorkspaceExcel();
   }, [loadWorkspaceExcel]);
-
-  async function processUploadedFile(file) {
-    if (!file) return;
-    setError('');
-    try {
-      const buffer = await file.arrayBuffer();
-      const parsed = parseExcelBuffer(buffer);
-      if (parsed.length === 0) {
-        setError('The uploaded workbook did not contain any rows with a Name column.');
-        return;
-      }
-      setContacts(parsed);
-      setSourceLabel(file.name);
-      setLastSyncedAt(new Date().toLocaleTimeString());
-      setSelectedPerson(null);
-      clearAllFilters();
-    } catch {
-      setError('Could not read the uploaded file. Please select a valid .xlsx, .xls, or .csv file.');
-    }
-  }
-
-  function handleFileInput(event) {
-    const file = event.target.files?.[0];
-    processUploadedFile(file);
-    event.target.value = '';
-  }
-
-  function handleDrop(event) {
-    event.preventDefault();
-    const file = event.dataTransfer?.files?.[0];
-    processUploadedFile(file);
-  }
 
   function clearAllFilters() {
     setSearchTerm('');
@@ -436,11 +401,7 @@ export default function App() {
   }
 
   return (
-    <div
-      className="app-shell"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={handleDrop}
-    >
+    <div className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -494,22 +455,6 @@ export default function App() {
             >
               <Download size={15} />
               Export CSV
-            </button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleFileInput}
-              style={{ display: 'none' }}
-            />
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload size={15} />
-              Upload Excel
             </button>
           </div>
         </div>
