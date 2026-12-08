@@ -59,6 +59,28 @@ function Resolve-GitExecutable {
     return $null
 }
 
+function Invoke-Git {
+    param(
+        [Parameter(Mandatory = $true)][string]$GitExe,
+        [Parameter(Mandatory = $true)][string[]]$Args
+    )
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $raw = @(& $GitExe @Args 2>&1)
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $prevEap
+    }
+    $lines = @($raw | ForEach-Object { $_.ToString() } | Where-Object { $_ -ne '' })
+    return [PSCustomObject]@{
+        ExitCode = $code
+        Lines    = $lines
+        Text     = ($lines -join "`n").Trim()
+    }
+}
+
 # Prevent overlapping runs across trigger intervals
 $mutexName = 'Global\DatachampsDashboardAutoPushMutex'
 $createdNew = $false
@@ -102,8 +124,9 @@ try {
     $usrBin = Join-Path $gitParent 'usr\bin'
     $env:PATH = "$gitDir;$mingwBin;$usrBin;$env:PATH"
 
-    $branch = (& $gitExe rev-parse --abbrev-ref HEAD 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($branch)) {
+    $branchRes = Invoke-Git -GitExe $gitExe -Args @('rev-parse', '--abbrev-ref', 'HEAD')
+    $branch = $branchRes.Text
+    if ($branchRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($branch)) {
         Write-Log "ERROR: Could not determine current branch: $branch"
         exit 1
     }
@@ -112,20 +135,21 @@ try {
         exit 0
     }
 
-    $statusLines = @(& $gitExe status --porcelain | Where-Object { $_ -and $_.Trim() -ne '' })
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log 'ERROR: git status failed.'
+    $statusRes = Invoke-Git -GitExe $gitExe -Args @('status', '--porcelain')
+    if ($statusRes.ExitCode -ne 0) {
+        Write-Log "ERROR: git status failed: $($statusRes.Text)"
         exit 1
     }
 
-    if ($statusLines.Count -gt 0) {
-        & $gitExe add -A | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            Write-Log 'ERROR: git add -A failed (a file may be locked by another app).'
+    if ($statusRes.Lines.Count -gt 0) {
+        $addRes = Invoke-Git -GitExe $gitExe -Args @('add', '-A')
+        if ($addRes.ExitCode -ne 0) {
+            Write-Log "ERROR: git add -A failed (a file may be locked by another app): $($addRes.Text)"
             exit 1
         }
 
-        $stagedFiles = @(& $gitExe diff --cached --name-only | Where-Object { $_ -and $_.Trim() -ne '' })
+        $stagedRes = Invoke-Git -GitExe $gitExe -Args @('diff', '--cached', '--name-only')
+        $stagedFiles = $stagedRes.Lines
         if ($stagedFiles.Count -gt 0) {
             $summaryFiles = if ($stagedFiles.Count -le 3) {
                 $stagedFiles -join ', '
@@ -135,9 +159,9 @@ try {
             $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
             $commitMsg = "Auto-sync: $summaryFiles ($stamp)"
 
-            $commitOut = (& $gitExe commit -m $commitMsg 2>&1 | Out-String).Trim()
-            if ($LASTEXITCODE -ne 0) {
-                Write-Log "ERROR: git commit failed: $commitOut"
+            $commitRes = Invoke-Git -GitExe $gitExe -Args @('commit', '-m', $commitMsg)
+            if ($commitRes.ExitCode -ne 0) {
+                Write-Log "ERROR: git commit failed: $($commitRes.Text)"
                 exit 1
             }
             Write-Log "Committed: $commitMsg"
@@ -145,17 +169,22 @@ try {
     }
 
     # Check if there are commits ahead of origin/<branch>
-    & $gitExe fetch origin $branch 2>&1 | Out-Null
-    & $gitExe show-ref --verify --quiet "refs/remotes/origin/$branch"
-    $hasRemoteBranch = ($LASTEXITCODE -eq 0)
+    $fetchRes = Invoke-Git -GitExe $gitExe -Args @('fetch', 'origin', $branch)
+    if ($fetchRes.ExitCode -ne 0) {
+        Write-Log "ERROR: git fetch origin $branch failed: $($fetchRes.Text)"
+        exit 1
+    }
+
+    $showRefRes = Invoke-Git -GitExe $gitExe -Args @('show-ref', '--verify', '--quiet', "refs/remotes/origin/$branch")
+    $hasRemoteBranch = ($showRefRes.ExitCode -eq 0)
 
     if ($hasRemoteBranch) {
-        $counts = (& $gitExe rev-list --left-right --count "origin/$branch...HEAD" 2>&1 | Out-String).Trim()
-        if ($LASTEXITCODE -ne 0) {
-            Write-Log "ERROR: rev-list failed: $counts"
+        $revRes = Invoke-Git -GitExe $gitExe -Args @('rev-list', '--left-right', '--count', "origin/$branch...HEAD")
+        if ($revRes.ExitCode -ne 0) {
+            Write-Log "ERROR: rev-list failed: $($revRes.Text)"
             exit 1
         }
-        $parts = $counts -split '\s+'
+        $parts = $revRes.Text -split '\s+'
         $behind = [int]$parts[0]
         $ahead = [int]$parts[1]
 
@@ -164,19 +193,19 @@ try {
         }
 
         if ($behind -gt 0) {
-            $rebaseOut = (& $gitExe rebase "origin/$branch" 2>&1 | Out-String).Trim()
-            if ($LASTEXITCODE -ne 0) {
-                & $gitExe rebase --abort 2>&1 | Out-Null
-                Write-Log "ERROR: Rebase conflict with origin/$branch; aborted rebase. Details: $rebaseOut"
+            $rebaseRes = Invoke-Git -GitExe $gitExe -Args @('rebase', "origin/$branch")
+            if ($rebaseRes.ExitCode -ne 0) {
+                Invoke-Git -GitExe $gitExe -Args @('rebase', '--abort') | Out-Null
+                Write-Log "ERROR: Rebase conflict with origin/$branch; aborted rebase. Details: $($rebaseRes.Text)"
                 exit 1
             }
             Write-Log "Rebased $ahead local commit(s) onto origin/$branch."
         }
     }
 
-    $pushOut = (& $gitExe push origin $branch 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "ERROR: git push failed: $pushOut"
+    $pushRes = Invoke-Git -GitExe $gitExe -Args @('push', 'origin', $branch)
+    if ($pushRes.ExitCode -ne 0) {
+        Write-Log "ERROR: git push failed: $($pushRes.Text)"
         exit 1
     }
 
