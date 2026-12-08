@@ -26,6 +26,7 @@ import {
   Filter,
   Sun,
   Moon,
+  ExternalLink,
 } from 'lucide-react';
 import { parseExcelBuffer } from './utils/parseExcel';
 
@@ -403,13 +404,24 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
-            <div className="brand-icon">
+            <a
+              href="https://datachamps.ai/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="brand-logo-link"
+              title="Visit Datachamps Company Profile (https://datachamps.ai/)"
+            >
               <img
-                src={`${import.meta.env.BASE_URL}datachamps-logo.png`}
-                alt="Datachamps Logo"
-                className="brand-logo-img"
+                src="https://datachamps.ai/dc-logo-white.png"
+                alt="Datachamps"
+                className="brand-logo-full"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = `${import.meta.env.BASE_URL}dc-logo-white.png`;
+                }}
               />
-            </div>
+            </a>
+            <div className="brand-divider" />
             <div>
               <h1>Datachamps Executive &amp; Team Dashboard</h1>
               <p>Interactive cross-filtering across roles, locations &amp; experience</p>
@@ -437,6 +449,17 @@ export default function App() {
                 Bright
               </button>
             </div>
+
+            <a
+              href="https://datachamps.ai/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost"
+              title="Open Datachamps Company Profile"
+            >
+              <ExternalLink size={15} />
+              Company Profile
+            </a>
 
             <button
               type="button"
@@ -988,7 +1011,20 @@ export default function App() {
 
             <div className="detail-item">
               <span className="detail-label">Company</span>
-              <span className="detail-value">{selectedPerson.company || '—'}</span>
+              <span className="detail-value">
+                {selectedPerson.company ? (
+                  <a
+                    href="https://datachamps.ai/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="company-link"
+                  >
+                    {selectedPerson.company} <ExternalLink size={12} />
+                  </a>
+                ) : (
+                  '—'
+                )}
+              </span>
             </div>
 
             <div className="detail-item">
