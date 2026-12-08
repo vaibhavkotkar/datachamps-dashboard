@@ -31,7 +31,27 @@ import {
 } from 'lucide-react';
 import { exportRowsToCsv, parseExcelBuffer } from './utils/parseExcel';
 
-const PIE_COLORS = ['#1f4e78', '#0d9488', '#d97706', '#64748b'];
+const PIE_COLORS = ['#38bdf8', '#2dd4bf', '#fbbf24', '#a78bfa'];
+
+const EXPERIENCE_TIERS = [
+  { id: '>=20', label: '≥ 20 yrs', match: (yrs) => yrs !== null && yrs >= 20 },
+  { id: '15-20', label: '15 to <20 yrs', match: (yrs) => yrs !== null && yrs >= 15 && yrs < 20 },
+  { id: '10-15', label: '10 to <15 yrs', match: (yrs) => yrs !== null && yrs >= 10 && yrs < 15 },
+  { id: '5-10', label: '5 to <10 yrs', match: (yrs) => yrs !== null && yrs >= 5 && yrs < 10 },
+  { id: '<5', label: '< 5 yrs', match: (yrs) => yrs !== null && yrs < 5 },
+];
+
+const CHART_TOOLTIP_STYLE = {
+  contentStyle: {
+    backgroundColor: '#0f172a',
+    border: '1px solid #334155',
+    borderRadius: 10,
+    color: '#f8fafc',
+    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.45)',
+  },
+  labelStyle: { color: '#f8fafc', fontWeight: 600 },
+  itemStyle: { color: '#e2e8f0' },
+};
 
 function getBadgeClass(roleCategory) {
   if (roleCategory === 'Co-Founder') return 'badge badge-cofounder';
@@ -66,6 +86,8 @@ export default function App() {
   const [roleFilter, setRoleFilter] = useState('All');
   const [cityFilter, setCityFilter] = useState('All');
   const [onlyWithContact, setOnlyWithContact] = useState(false);
+  const [experienceTier, setExperienceTier] = useState('>=20');
+  const [filterByExperienceTier, setFilterByExperienceTier] = useState(false);
   const [sortBy, setSortBy] = useState({ key: 'id', dir: 'asc' });
 
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -148,6 +170,7 @@ export default function App() {
     setRoleFilter('All');
     setCityFilter('All');
     setOnlyWithContact(false);
+    setFilterByExperienceTier(false);
   }
 
   const hasActiveFilters =
@@ -155,7 +178,13 @@ export default function App() {
     Boolean(selectedMember) ||
     roleFilter !== 'All' ||
     cityFilter !== 'All' ||
-    onlyWithContact;
+    onlyWithContact ||
+    filterByExperienceTier;
+
+  const activeExperienceTier = useMemo(
+    () => EXPERIENCE_TIERS.find((tier) => tier.id === experienceTier) || EXPERIENCE_TIERS[0],
+    [experienceTier]
+  );
 
   const memberNames = useMemo(
     () => Array.from(new Set(contacts.map((c) => c.name))).sort((a, b) => a.localeCompare(b)),
