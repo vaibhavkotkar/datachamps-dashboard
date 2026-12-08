@@ -27,30 +27,19 @@ import {
   Check,
   ArrowUpDown,
   Filter,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { exportRowsToCsv, parseExcelBuffer } from './utils/parseExcel';
 
-const PIE_COLORS = ['#38bdf8', '#2dd4bf', '#fbbf24', '#a78bfa'];
-
 const EXPERIENCE_TIERS = [
+  { id: 'all', label: 'All Tiers', match: (yrs) => yrs !== null },
   { id: '>=20', label: '≥ 20 yrs', match: (yrs) => yrs !== null && yrs >= 20 },
   { id: '15-20', label: '15 to <20 yrs', match: (yrs) => yrs !== null && yrs >= 15 && yrs < 20 },
   { id: '10-15', label: '10 to <15 yrs', match: (yrs) => yrs !== null && yrs >= 10 && yrs < 15 },
   { id: '5-10', label: '5 to <10 yrs', match: (yrs) => yrs !== null && yrs >= 5 && yrs < 10 },
   { id: '<5', label: '< 5 yrs', match: (yrs) => yrs !== null && yrs < 5 },
 ];
-
-const CHART_TOOLTIP_STYLE = {
-  contentStyle: {
-    backgroundColor: '#0f172a',
-    border: '1px solid #334155',
-    borderRadius: 10,
-    color: '#f8fafc',
-    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.45)',
-  },
-  labelStyle: { color: '#f8fafc', fontWeight: 600 },
-  itemStyle: { color: '#e2e8f0' },
-};
 
 function getBadgeClass(roleCategory) {
   if (roleCategory === 'Co-Founder') return 'badge badge-cofounder';
@@ -78,6 +67,22 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('datachamps_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('datachamps_theme', theme);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [theme]);
 
   // Cross-filtering & search state
   const [searchTerm, setSearchTerm] = useState('');
@@ -85,8 +90,7 @@ export default function App() {
   const [roleFilter, setRoleFilter] = useState('All');
   const [cityFilter, setCityFilter] = useState('All');
   const [onlyWithContact, setOnlyWithContact] = useState(false);
-  const [experienceTier, setExperienceTier] = useState('>=20');
-  const [filterByExperienceTier, setFilterByExperienceTier] = useState(false);
+  const [experienceTier, setExperienceTier] = useState('all');
   const [sortBy, setSortBy] = useState({ key: 'id', dir: 'asc' });
 
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -169,8 +173,10 @@ export default function App() {
     setRoleFilter('All');
     setCityFilter('All');
     setOnlyWithContact(false);
-    setFilterByExperienceTier(false);
+    setExperienceTier('all');
   }
+
+  const isExperienceFiltered = experienceTier !== 'all';
 
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
@@ -178,12 +184,67 @@ export default function App() {
     roleFilter !== 'All' ||
     cityFilter !== 'All' ||
     onlyWithContact ||
-    filterByExperienceTier;
+    isExperienceFiltered;
 
   const activeExperienceTier = useMemo(
     () => EXPERIENCE_TIERS.find((tier) => tier.id === experienceTier) || EXPERIENCE_TIERS[0],
     [experienceTier]
   );
+
+  const chartTheme = useMemo(() => {
+    if (theme === 'light') {
+      return {
+        pieColors: ['#1f4e78', '#0d9488', '#d97706', '#64748b'],
+        pieStroke: '#ffffff',
+        pieSelectedStroke: '#0f172a',
+        gridStroke: '#e2e8f0',
+        axisLine: '#cbd5e1',
+        axisTick: '#334155',
+        axisLabel: '#475569',
+        barPrimary: '#1f4e78',
+        barSecondary: '#0d9488',
+        barDimmed: '#cbd5e1',
+        cursorFill: 'rgba(31, 78, 120, 0.08)',
+        legendColor: '#334155',
+        tooltip: {
+          contentStyle: {
+            backgroundColor: '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: 10,
+            color: '#0f172a',
+            boxShadow: '0 8px 20px rgba(15, 23, 42, 0.12)',
+          },
+          labelStyle: { color: '#0f172a', fontWeight: 600 },
+          itemStyle: { color: '#334155' },
+        },
+      };
+    }
+    return {
+      pieColors: ['#38bdf8', '#2dd4bf', '#fbbf24', '#a78bfa'],
+      pieStroke: '#0f172a',
+      pieSelectedStroke: '#f8fafc',
+      gridStroke: 'rgba(148, 163, 184, 0.14)',
+      axisLine: '#334155',
+      axisTick: '#e2e8f0',
+      axisLabel: '#94a3b8',
+      barPrimary: '#38bdf8',
+      barSecondary: '#2dd4bf',
+      barDimmed: '#334155',
+      cursorFill: 'rgba(56, 189, 248, 0.08)',
+      legendColor: '#cbd5e1',
+      tooltip: {
+        contentStyle: {
+          backgroundColor: '#0f172a',
+          border: '1px solid #334155',
+          borderRadius: 10,
+          color: '#f8fafc',
+          boxShadow: '0 10px 25px rgba(0, 0, 0, 0.45)',
+        },
+        labelStyle: { color: '#f8fafc', fontWeight: 600 },
+        itemStyle: { color: '#e2e8f0' },
+      },
+    };
+  }, [theme]);
 
   const memberNames = useMemo(
     () => Array.from(new Set(contacts.map((c) => c.name))).sort((a, b) => a.localeCompare(b)),
