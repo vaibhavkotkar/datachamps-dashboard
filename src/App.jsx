@@ -270,7 +270,7 @@ export default function App() {
       if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
       if (cityFilter !== 'All' && person.city !== cityFilter) return false;
       if (onlyWithContact && !(person.email || person.phone)) return false;
-      if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
+      if (isExperienceFiltered && !activeExperienceTier.match(person.years)) return false;
       return matchesSearchQuery(person, normalizedQuery);
     });
   }, [
@@ -279,21 +279,10 @@ export default function App() {
     roleFilter,
     cityFilter,
     onlyWithContact,
-    filterByExperienceTier,
+    isExperienceFiltered,
     activeExperienceTier,
     normalizedQuery,
   ]);
-
-  // Base filtered contacts without the experience tier filter (so the Highest Experience card always shows accurate tier counts)
-  const contactsForExperienceTierCount = useMemo(() => {
-    return contacts.filter((person) => {
-      if (selectedMember && person.name !== selectedMember) return false;
-      if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
-      if (cityFilter !== 'All' && person.city !== cityFilter) return false;
-      if (onlyWithContact && !(person.email || person.phone)) return false;
-      return matchesSearchQuery(person, normalizedQuery);
-    });
-  }, [contacts, selectedMember, roleFilter, cityFilter, onlyWithContact, normalizedQuery]);
 
   const filteredAndSortedContacts = useMemo(() => {
     const sorted = [...filteredContacts].sort((a, b) => {
@@ -328,7 +317,7 @@ export default function App() {
     ).length;
     const withContact = filteredContacts.filter((c) => c.email || c.phone).length;
     const completenessPct = total > 0 ? Math.round((withContact / total) * 100) : 0;
-    const experienceTierCount = contactsForExperienceTierCount.filter((c) =>
+    const experienceTierCount = filteredContacts.filter((c) =>
       activeExperienceTier.match(c.years)
     ).length;
     return {
@@ -338,7 +327,7 @@ export default function App() {
       completenessPct,
       experienceTierCount,
     };
-  }, [filteredContacts, contactsForExperienceTierCount, activeExperienceTier]);
+  }, [filteredContacts, activeExperienceTier]);
 
   // Chart 1: Experience by Member (respects Role, City, Contact, Experience Tier, Search filters; keeps all matching bars visible so user can switch/deselect member!)
   const experienceChartData = useMemo(() => {
@@ -348,7 +337,7 @@ export default function App() {
         if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
         if (cityFilter !== 'All' && person.city !== cityFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
-        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
+        if (isExperienceFiltered && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .sort((a, b) => b.years - a.years)
@@ -364,7 +353,7 @@ export default function App() {
     roleFilter,
     cityFilter,
     onlyWithContact,
-    filterByExperienceTier,
+    isExperienceFiltered,
     activeExperienceTier,
     normalizedQuery,
   ]);
@@ -377,7 +366,7 @@ export default function App() {
         if (selectedMember && person.name !== selectedMember) return false;
         if (cityFilter !== 'All' && person.city !== cityFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
-        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
+        if (isExperienceFiltered && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .forEach((c) => {
@@ -389,7 +378,7 @@ export default function App() {
     selectedMember,
     cityFilter,
     onlyWithContact,
-    filterByExperienceTier,
+    isExperienceFiltered,
     activeExperienceTier,
     normalizedQuery,
   ]);
@@ -402,7 +391,7 @@ export default function App() {
         if (selectedMember && person.name !== selectedMember) return false;
         if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
-        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
+        if (isExperienceFiltered && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .forEach((c) => {
@@ -416,7 +405,7 @@ export default function App() {
     selectedMember,
     roleFilter,
     onlyWithContact,
-    filterByExperienceTier,
+    isExperienceFiltered,
     activeExperienceTier,
     normalizedQuery,
   ]);
@@ -465,6 +454,27 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            <div className="theme-toggle" role="group" aria-label="Dashboard theme">
+              <button
+                type="button"
+                className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
+                onClick={() => setTheme('dark')}
+                title="Switch to Dark Theme"
+              >
+                <Moon size={14} />
+                Dark
+              </button>
+              <button
+                type="button"
+                className={`theme-btn ${theme === 'light' ? 'active' : ''}`}
+                onClick={() => setTheme('light')}
+                title="Switch to Bright Theme"
+              >
+                <Sun size={14} />
+                Bright
+              </button>
+            </div>
+
             <button
               type="button"
               className="btn btn-ghost"
@@ -641,11 +651,11 @@ export default function App() {
               </button>
             )}
 
-            {filterByExperienceTier && (
+            {isExperienceFiltered && (
               <button
                 type="button"
                 className="filter-chip"
-                onClick={() => setFilterByExperienceTier(false)}
+                onClick={() => setExperienceTier('all')}
               >
                 Experience: {activeExperienceTier.label} <X size={12} />
               </button>
@@ -721,9 +731,15 @@ export default function App() {
           </div>
 
           <div
-            className={`kpi-card clickable ${filterByExperienceTier ? 'selected' : ''}`}
-            onClick={() => setFilterByExperienceTier((prev) => !prev)}
-            title={`Click card to filter dashboard to ${activeExperienceTier.label}`}
+            className={`kpi-card ${isExperienceFiltered ? 'clickable selected' : ''}`}
+            onClick={() => {
+              if (isExperienceFiltered) setExperienceTier('all');
+            }}
+            title={
+              isExperienceFiltered
+                ? 'Click card to clear experience tier filter'
+                : 'Select an experience bracket to cross-filter all visuals'
+            }
           >
             <div className="kpi-top">
               <span>Highest Experience Count</span>
@@ -743,9 +759,9 @@ export default function App() {
             </div>
             <div className="kpi-value">{metrics.experienceTierCount}</div>
             <div className="kpi-sub">
-              {filterByExperienceTier
-                ? `Filtering dashboard · ${activeExperienceTier.label}`
-                : `Employees with ${activeExperienceTier.label}`}
+              {isExperienceFiltered
+                ? `Cross-filtering all visuals · ${activeExperienceTier.label}`
+                : 'Select bracket to cross-filter'}
             </div>
           </div>
 
@@ -784,27 +800,27 @@ export default function App() {
                     <CartesianGrid
                       strokeDasharray="3 3"
                       horizontal={false}
-                      stroke="rgba(148, 163, 184, 0.14)"
+                      stroke={chartTheme.gridStroke}
                     />
                     <XAxis
                       type="number"
                       unit=" yr"
-                      tick={{ fontSize: 12, fill: '#94a3b8' }}
-                      axisLine={{ stroke: '#334155' }}
-                      tickLine={{ stroke: '#334155' }}
+                      tick={{ fontSize: 12, fill: chartTheme.axisLabel }}
+                      axisLine={{ stroke: chartTheme.axisLine }}
+                      tickLine={{ stroke: chartTheme.axisLine }}
                     />
                     <YAxis
                       type="category"
                       dataKey="name"
                       width={175}
                       interval={0}
-                      tick={{ fontSize: 12, fill: '#e2e8f0' }}
-                      axisLine={{ stroke: '#334155' }}
+                      tick={{ fontSize: 12, fill: chartTheme.axisTick }}
+                      axisLine={{ stroke: chartTheme.axisLine }}
                       tickLine={false}
                     />
                     <Tooltip
-                      {...CHART_TOOLTIP_STYLE}
-                      cursor={{ fill: 'rgba(56, 189, 248, 0.08)' }}
+                      {...chartTheme.tooltip}
+                      cursor={{ fill: chartTheme.cursorFill }}
                       formatter={(value, _name, item) => [
                         `${value} years`,
                         item?.payload?.jobTitle || 'Experience',
@@ -822,7 +838,7 @@ export default function App() {
                         return (
                           <Cell
                             key={entry.name}
-                            fill={isDimmed ? '#334155' : '#38bdf8'}
+                            fill={isDimmed ? chartTheme.barDimmed : chartTheme.barPrimary}
                           />
                         );
                       })}
@@ -857,20 +873,24 @@ export default function App() {
                         return (
                           <Cell
                             key={entry.name}
-                            fill={PIE_COLORS[idx % PIE_COLORS.length]}
+                            fill={chartTheme.pieColors[idx % chartTheme.pieColors.length]}
                             fillOpacity={isDimmed ? 0.28 : 1}
-                            stroke={roleFilter === entry.name ? '#f8fafc' : '#0f172a'}
+                            stroke={
+                              roleFilter === entry.name
+                                ? chartTheme.pieSelectedStroke
+                                : chartTheme.pieStroke
+                            }
                             strokeWidth={roleFilter === entry.name ? 2 : 1.5}
                           />
                         );
                       })}
                     </Pie>
-                    <Tooltip {...CHART_TOOLTIP_STYLE} />
+                    <Tooltip {...chartTheme.tooltip} />
                     <Legend
                       onClick={(entry) => {
                         if (entry?.value) handleRoleSliceClick({ name: entry.value });
                       }}
-                      wrapperStyle={{ cursor: 'pointer', color: '#cbd5e1', fontSize: 12 }}
+                      wrapperStyle={{ cursor: 'pointer', color: chartTheme.legendColor, fontSize: 12 }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -891,24 +911,24 @@ export default function App() {
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="rgba(148, 163, 184, 0.14)"
+                      stroke={chartTheme.gridStroke}
                     />
                     <XAxis
                       dataKey="city"
                       interval={0}
-                      tick={{ fontSize: 12, fill: '#cbd5e1' }}
-                      axisLine={{ stroke: '#334155' }}
+                      tick={{ fontSize: 12, fill: chartTheme.axisTick }}
+                      axisLine={{ stroke: chartTheme.axisLine }}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 12, fill: '#94a3b8' }}
-                      axisLine={{ stroke: '#334155' }}
-                      tickLine={{ stroke: '#334155' }}
+                      tick={{ fontSize: 12, fill: chartTheme.axisLabel }}
+                      axisLine={{ stroke: chartTheme.axisLine }}
+                      tickLine={{ stroke: chartTheme.axisLine }}
                     />
                     <Tooltip
-                      {...CHART_TOOLTIP_STYLE}
-                      cursor={{ fill: 'rgba(45, 212, 191, 0.08)' }}
+                      {...chartTheme.tooltip}
+                      cursor={{ fill: chartTheme.cursorFill }}
                     />
                     <Bar
                       dataKey="count"
@@ -922,7 +942,7 @@ export default function App() {
                         return (
                           <Cell
                             key={entry.city}
-                            fill={isDimmed ? '#334155' : '#2dd4bf'}
+                            fill={isDimmed ? chartTheme.barDimmed : chartTheme.barSecondary}
                           />
                         );
                       })}
