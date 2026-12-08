@@ -26,7 +26,6 @@ import {
   Copy,
   Check,
   ArrowUpDown,
-  Clock,
   Filter,
 } from 'lucide-react';
 import { exportRowsToCsv, parseExcelBuffer } from './utils/parseExcel';
@@ -581,6 +580,16 @@ export default function App() {
               </button>
             )}
 
+            {filterByExperienceTier && (
+              <button
+                type="button"
+                className="filter-chip"
+                onClick={() => setFilterByExperienceTier(false)}
+              >
+                Experience: {activeExperienceTier.label} <X size={12} />
+              </button>
+            )}
+
             {searchTerm.trim() && (
               <button
                 type="button"
@@ -611,10 +620,10 @@ export default function App() {
           <div
             className="kpi-card clickable"
             onClick={clearAllFilters}
-            title="Click to reset filters and view all contacts"
+            title="Click to reset filters and view all employees"
           >
             <div className="kpi-top">
-              <span>Matching People</span>
+              <span>Total Employees</span>
               <div className="kpi-icon">
                 <Users size={16} />
               </div>
@@ -629,7 +638,7 @@ export default function App() {
               ) : null}
             </div>
             <div className="kpi-sub">
-              {hasActiveFilters ? 'Click card to reset filters' : 'Active records loaded'}
+              {hasActiveFilters ? 'Click card to reset filters' : 'Active employees loaded'}
             </div>
           </div>
 
@@ -650,15 +659,33 @@ export default function App() {
             <div className="kpi-sub">Click to filter Co-Founders</div>
           </div>
 
-          <div className="kpi-card">
+          <div
+            className={`kpi-card clickable ${filterByExperienceTier ? 'selected' : ''}`}
+            onClick={() => setFilterByExperienceTier((prev) => !prev)}
+            title={`Click card to filter dashboard to ${activeExperienceTier.label}`}
+          >
             <div className="kpi-top">
-              <span>Combined Experience</span>
-              <div className="kpi-icon">
-                <Clock size={16} />
-              </div>
+              <span>Highest Experience Count</span>
+              <select
+                className="kpi-card-select"
+                aria-label="Filter experience bracket"
+                value={experienceTier}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setExperienceTier(e.target.value)}
+              >
+                {EXPERIENCE_TIERS.map((tier) => (
+                  <option key={tier.id} value={tier.id}>
+                    {tier.label}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="kpi-value">{metrics.totalYears} yrs</div>
-            <div className="kpi-sub">Sum of filtered tenure</div>
+            <div className="kpi-value">{metrics.experienceTierCount}</div>
+            <div className="kpi-sub">
+              {filterByExperienceTier
+                ? `Filtering dashboard · ${activeExperienceTier.label}`
+                : `Employees with ${activeExperienceTier.label}`}
+            </div>
           </div>
 
           <div
@@ -686,17 +713,37 @@ export default function App() {
                 <h2>Years of Experience by Member</h2>
                 <span className="chart-hint">Click bar to filter</span>
               </div>
-              <div style={{ width: '100%', height: 280 }}>
+              <div style={{ width: '100%', height: Math.max(360, experienceChartData.length * 34) }}>
                 <ResponsiveContainer>
                   <BarChart
                     data={experienceChartData}
                     layout="vertical"
-                    margin={{ top: 6, right: 24, left: 10, bottom: 6 }}
+                    margin={{ top: 6, right: 24, left: 6, bottom: 6 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                    <XAxis type="number" unit=" yr" />
-                    <YAxis type="category" dataKey="name" width={145} tick={{ fontSize: 12 }} />
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      horizontal={false}
+                      stroke="rgba(148, 163, 184, 0.14)"
+                    />
+                    <XAxis
+                      type="number"
+                      unit=" yr"
+                      tick={{ fontSize: 12, fill: '#94a3b8' }}
+                      axisLine={{ stroke: '#334155' }}
+                      tickLine={{ stroke: '#334155' }}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={175}
+                      interval={0}
+                      tick={{ fontSize: 12, fill: '#e2e8f0' }}
+                      axisLine={{ stroke: '#334155' }}
+                      tickLine={false}
+                    />
                     <Tooltip
+                      {...CHART_TOOLTIP_STYLE}
+                      cursor={{ fill: 'rgba(56, 189, 248, 0.08)' }}
                       formatter={(value, _name, item) => [
                         `${value} years`,
                         item?.payload?.jobTitle || 'Experience',
@@ -705,6 +752,7 @@ export default function App() {
                     <Bar
                       dataKey="years"
                       radius={[0, 6, 6, 0]}
+                      barSize={18}
                       cursor="pointer"
                       onClick={handleMemberBarClick}
                     >
@@ -713,7 +761,7 @@ export default function App() {
                         return (
                           <Cell
                             key={entry.name}
-                            fill={isDimmed ? '#cbd5e1' : '#1f4e78'}
+                            fill={isDimmed ? '#334155' : '#38bdf8'}
                           />
                         );
                       })}
@@ -728,7 +776,7 @@ export default function App() {
                 <h2>Team Composition by Role Level</h2>
                 <span className="chart-hint">Click slice to filter</span>
               </div>
-              <div style={{ width: '100%', height: 280 }}>
+              <div style={{ width: '100%', height: 340 }}>
                 <ResponsiveContainer>
                   <PieChart>
                     <Pie
@@ -736,9 +784,9 @@ export default function App() {
                       dataKey="value"
                       nameKey="name"
                       cx="50%"
-                      cy="48%"
-                      innerRadius={56}
-                      outerRadius={92}
+                      cy="46%"
+                      innerRadius={60}
+                      outerRadius={98}
                       paddingAngle={3}
                       cursor="pointer"
                       onClick={handleRoleSliceClick}
@@ -750,18 +798,18 @@ export default function App() {
                             key={entry.name}
                             fill={PIE_COLORS[idx % PIE_COLORS.length]}
                             fillOpacity={isDimmed ? 0.28 : 1}
-                            stroke={roleFilter === entry.name ? '#0f172a' : '#ffffff'}
-                            strokeWidth={roleFilter === entry.name ? 2 : 1}
+                            stroke={roleFilter === entry.name ? '#f8fafc' : '#0f172a'}
+                            strokeWidth={roleFilter === entry.name ? 2 : 1.5}
                           />
                         );
                       })}
                     </Pie>
-                    <Tooltip />
+                    <Tooltip {...CHART_TOOLTIP_STYLE} />
                     <Legend
                       onClick={(entry) => {
                         if (entry?.value) handleRoleSliceClick({ name: entry.value });
                       }}
-                      wrapperStyle={{ cursor: 'pointer' }}
+                      wrapperStyle={{ cursor: 'pointer', color: '#cbd5e1', fontSize: 12 }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -773,16 +821,34 @@ export default function App() {
                 <h2>Geographic Distribution</h2>
                 <span className="chart-hint">Click bar to filter</span>
               </div>
-              <div style={{ width: '100%', height: 280 }}>
+              <div style={{ width: '100%', height: 340 }}>
                 <ResponsiveContainer>
                   <BarChart
                     data={cityChartData}
-                    margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+                    margin={{ top: 10, right: 20, left: 0, bottom: 16 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="city" tick={{ fontSize: 12 }} />
-                    <YAxis allowDecimals={false} />
-                    <Tooltip />
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="rgba(148, 163, 184, 0.14)"
+                    />
+                    <XAxis
+                      dataKey="city"
+                      interval={0}
+                      tick={{ fontSize: 12, fill: '#cbd5e1' }}
+                      axisLine={{ stroke: '#334155' }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 12, fill: '#94a3b8' }}
+                      axisLine={{ stroke: '#334155' }}
+                      tickLine={{ stroke: '#334155' }}
+                    />
+                    <Tooltip
+                      {...CHART_TOOLTIP_STYLE}
+                      cursor={{ fill: 'rgba(45, 212, 191, 0.08)' }}
+                    />
                     <Bar
                       dataKey="count"
                       name="People"
@@ -795,7 +861,7 @@ export default function App() {
                         return (
                           <Cell
                             key={entry.city}
-                            fill={isDimmed ? '#cbd5e1' : '#0d9488'}
+                            fill={isDimmed ? '#334155' : '#2dd4bf'}
                           />
                         );
                       })}
@@ -957,7 +1023,7 @@ export default function App() {
               <span className="detail-value">{selectedPerson.notes || '—'}</span>
             </div>
 
-            <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid rgba(148, 163, 184, 0.16)' }}>
               <button
                 type="button"
                 className="btn btn-outline"
