@@ -210,6 +210,27 @@ export default function App() {
       if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
       if (cityFilter !== 'All' && person.city !== cityFilter) return false;
       if (onlyWithContact && !(person.email || person.phone)) return false;
+      if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
+      return matchesSearchQuery(person, normalizedQuery);
+    });
+  }, [
+    contacts,
+    selectedMember,
+    roleFilter,
+    cityFilter,
+    onlyWithContact,
+    filterByExperienceTier,
+    activeExperienceTier,
+    normalizedQuery,
+  ]);
+
+  // Base filtered contacts without the experience tier filter (so the Highest Experience card always shows accurate tier counts)
+  const contactsForExperienceTierCount = useMemo(() => {
+    return contacts.filter((person) => {
+      if (selectedMember && person.name !== selectedMember) return false;
+      if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
+      if (cityFilter !== 'All' && person.city !== cityFilter) return false;
+      if (onlyWithContact && !(person.email || person.phone)) return false;
       return matchesSearchQuery(person, normalizedQuery);
     });
   }, [contacts, selectedMember, roleFilter, cityFilter, onlyWithContact, normalizedQuery]);
@@ -245,20 +266,21 @@ export default function App() {
     const leaders = filteredContacts.filter(
       (c) => c.roleCategory === 'Co-Founder' || c.roleCategory === 'Director'
     ).length;
-    const withYears = filteredContacts.filter((c) => c.years !== null);
-    const totalYears = withYears.reduce((sum, c) => sum + c.years, 0);
     const withContact = filteredContacts.filter((c) => c.email || c.phone).length;
     const completenessPct = total > 0 ? Math.round((withContact / total) * 100) : 0;
+    const experienceTierCount = contactsForExperienceTierCount.filter((c) =>
+      activeExperienceTier.match(c.years)
+    ).length;
     return {
       total,
       leaders,
-      totalYears,
       withContact,
       completenessPct,
+      experienceTierCount,
     };
-  }, [filteredContacts]);
+  }, [filteredContacts, contactsForExperienceTierCount, activeExperienceTier]);
 
-  // Chart 1: Experience by Member (respects Role, City, Contact, Search filters; keeps all matching bars visible so user can switch/deselect member!)
+  // Chart 1: Experience by Member (respects Role, City, Contact, Experience Tier, Search filters; keeps all matching bars visible so user can switch/deselect member!)
   const experienceChartData = useMemo(() => {
     return contacts
       .filter((person) => {
@@ -266,6 +288,7 @@ export default function App() {
         if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
         if (cityFilter !== 'All' && person.city !== cityFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
+        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .sort((a, b) => b.years - a.years)
@@ -276,9 +299,17 @@ export default function App() {
         city: c.city,
         roleCategory: c.roleCategory,
       }));
-  }, [contacts, roleFilter, cityFilter, onlyWithContact, normalizedQuery]);
+  }, [
+    contacts,
+    roleFilter,
+    cityFilter,
+    onlyWithContact,
+    filterByExperienceTier,
+    activeExperienceTier,
+    normalizedQuery,
+  ]);
 
-  // Chart 2: Role Level Composition (respects Member, City, Contact, Search filters)
+  // Chart 2: Role Level Composition (respects Member, City, Contact, Experience Tier, Search filters)
   const roleChartData = useMemo(() => {
     const counts = {};
     contacts
@@ -286,15 +317,24 @@ export default function App() {
         if (selectedMember && person.name !== selectedMember) return false;
         if (cityFilter !== 'All' && person.city !== cityFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
+        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .forEach((c) => {
         counts[c.roleCategory] = (counts[c.roleCategory] || 0) + 1;
       });
     return Object.entries(counts).map(([name, value]) => ({ name, value }));
-  }, [contacts, selectedMember, cityFilter, onlyWithContact, normalizedQuery]);
+  }, [
+    contacts,
+    selectedMember,
+    cityFilter,
+    onlyWithContact,
+    filterByExperienceTier,
+    activeExperienceTier,
+    normalizedQuery,
+  ]);
 
-  // Chart 3: Geographic Distribution (respects Member, Role, Contact, Search filters)
+  // Chart 3: Geographic Distribution (respects Member, Role, Contact, Experience Tier, Search filters)
   const cityChartData = useMemo(() => {
     const counts = {};
     contacts
@@ -302,6 +342,7 @@ export default function App() {
         if (selectedMember && person.name !== selectedMember) return false;
         if (roleFilter !== 'All' && person.roleCategory !== roleFilter) return false;
         if (onlyWithContact && !(person.email || person.phone)) return false;
+        if (filterByExperienceTier && !activeExperienceTier.match(person.years)) return false;
         return matchesSearchQuery(person, normalizedQuery);
       })
       .forEach((c) => {
@@ -310,7 +351,15 @@ export default function App() {
     return Object.entries(counts)
       .map(([city, count]) => ({ city, count }))
       .sort((a, b) => b.count - a.count);
-  }, [contacts, selectedMember, roleFilter, onlyWithContact, normalizedQuery]);
+  }, [
+    contacts,
+    selectedMember,
+    roleFilter,
+    onlyWithContact,
+    filterByExperienceTier,
+    activeExperienceTier,
+    normalizedQuery,
+  ]);
 
   function handleMemberBarClick(barData) {
     const clickedName = barData?.payload?.name ?? barData?.name;
